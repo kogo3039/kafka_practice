@@ -1,0 +1,11 @@
+# .gitignore 예시
+__pycache__/
+*.pyc
+.env
+.idea
+backend/.idea
+backend/.venv
+.venv
+frontend/node_modules
+keyfare
+k8s-manifest.yaml

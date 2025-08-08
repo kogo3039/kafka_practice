@@ -1,0 +1,108 @@
+version: "3.9"
+
+services:
+  ############################################
+  # PostgreSQL
+  ############################################
+  postgres:
+    image: postgres:15
+    container_name: postgres_db
+    restart: always
+    env_file: .env
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - app_network
+
+  ############################################
+  # Zookeeper
+  ############################################
+  zookeeper:
+    image: bitnami/zookeeper:latest
+    container_name: zookeeper
+    restart: always
+    ports:
+      - "2181:2181"
+    environment:
+      ALLOW_ANONYMOUS_LOGIN: "yes"
+    networks:
+      - app_network
+
+  ############################################
+  # Kafka
+  ############################################
+  kafka:
+    image: bitnami/kafka:latest
+    container_name: kafka
+    restart: always
+    ports:
+      - "9092:9092"
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      # 내부 통신은 kafka:9092, 외부 접속 시 변경 가능
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      ALLOW_PLAINTEXT_LISTENER: "yes"
+    depends_on:
+      - zookeeper
+    networks:
+      - app_network
+
+  ############################################
+  # Backend (FastAPI)
+  ############################################
+  backend:
+    build: ./backend
+    container_name: backend
+    restart: always
+    env_file: .env
+    ports:
+      - "8000:8000"
+    depends_on:
+      - postgres
+      - kafka
+    networks:
+      - app_network
+
+  ############################################
+  # Notification Consumer (메일 발송)
+  ############################################
+  notification_consumer:
+    build: ./notification_consumer
+    container_name: notification_consumer
+    restart: always
+    env_file: .env
+    depends_on:
+      - kafka
+    networks:
+      - app_network
+
+  ############################################
+  # Frontend (React)
+  ############################################
+  frontend:
+    build: ./frontend
+    container_name: frontend
+    restart: always
+    env_file: .env
+    ports:
+      - "3000:3000"
+    depends_on:
+      - backend
+    networks:
+      - app_network
+
+############################################
+# Volumes & Networks
+############################################
+volumes:
+  postgres_data:
+
+networks:
+  app_network:
+    driver: bridge
